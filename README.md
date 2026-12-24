@@ -1,6 +1,6 @@
 ﻿# SuperX Latino Addon
 
-Un solo JSON cifrado (`data/superx.bin`) con **canales, peliculas y series** de SuperX Latino. El addon lo convierte en listas M3U y en un addon Stremio/Tavo TV. Sin tokens que caducan en las listas.
+Un solo JSON cifrado (`data/superx.bin`) con **canales, peliculas y series** de SuperX Latino. El repositorio genera un addon Stremio/Tavo TV 100% estatico para GitHub Pages (sin Render) y listas M3U directas.
 
 ## Contenido
 
@@ -9,30 +9,45 @@ Un solo JSON cifrado (`data/superx.bin`) con **canales, peliculas y series** de 
 - 71,786 episodios de 2,335 series
 - 1 archivo de datos: `data/superx.bin` (AES-256-GCM + gzip, ~2.2 MB)
 
-## Endpoints
+## GitHub Pages (sin Render)
 
-| Ruta | Que hace |
-| --- | --- |
-| `/manifest.json` | Manifest del addon Stremio / Tavo TV |
-| `/lista.m3u` | Las 3 listas juntas (enlaces limpios) |
-| `/canales.m3u` | Lista de canales |
-| `/peliculas.m3u` | Lista de peliculas |
-| `/series.m3u` | Lista de series (todos los episodios) |
-| `/c/<id>`, `/p/<id>.<ext>`, `/e/<id>.<ext>` | Redireccion 302 al enlace de reproduccion |
-| `/datos.json` | JSON completo ya descifrado (`?pretty=1` para verlo formateado) |
-| `/resumen.json` | Conteos y hosts |
-| `/datos.enc` | El binario cifrado tal cual |
-| `/health` | Salud del servicio |
+El workflow `.github/workflows/pages.yml` ejecuta `scripts/build-static.mjs` y publica en Pages:
 
-### Modos de las listas M3U
+- `manifest.json`
+- `catalog/{movie,series,tv}/*.json` y paginas `skip=100.json`, `skip=200.json`, ...
+- `meta/{movie,series,tv}/*.json`
+- `stream/{movie,series,tv}/*.json`
+- `canales.m3u`, `peliculas.m3u`, `series.m3u`, `lista.m3u` (URLs directas con token permanente)
+- `datos.json`, `datos.bin`, `resumen.json`
 
-- Por defecto: enlaces limpios `https://<host>/c/28244` que redirigen (302) al host directo con token permanente (`time=9999999999`). Funciona con cualquier User-Agent y no depende del redirector del panel.
-- `?m=directo`: la URL directa del host con token permanente va escrita en la lista.
-- `?m=panel`: URL canonica `http://superxlatino.com:8880/Wcastillo/.../<id>` (el panel exige User-Agent de reproductor; curl o Python reciben 401).
+URLs publicas:
 
-Ejemplos: `/canales.m3u?m=directo`, `/series.m3u?m=panel`.
+- Manifest: `https://jhdez171108-bit.github.io/superxlatino-addon/manifest.json`
+- Lista completa: `https://jhdez171108-bit.github.io/superxlatino-addon/lista.m3u`
+- Canales: `https://jhdez171108-bit.github.io/superxlatino-addon/canales.m3u`
+- Peliculas: `https://jhdez171108-bit.github.io/superxlatino-addon/peliculas.m3u`
+- Series: `https://jhdez171108-bit.github.io/superxlatino-addon/series.m3u`
+- JSON completo: `https://jhdez171108-bit.github.io/superxlatino-addon/datos.json`
 
-## Estructura del JSON (`/datos.json`)
+Para activar Pages: **Settings > Pages > Build and deployment > Source: GitHub Actions** (o via API). Cada push a `main` reconstruye y publica todo.
+
+### Agregar a Tavo TV / Stremio
+
+Pega la URL del manifest:
+
+```
+https://jhdez171108-bit.github.io/superxlatino-addon/manifest.json
+```
+
+El addon trae 3 catalogos paginados:
+
+- `SuperX - Peliculas` (`movie`, 100 por pagina)
+- `SuperX - Series` (`series`, 100 por pagina; cada serie lista sus episodios)
+- `SuperX - Canales` (`tv`, 100 por pagina)
+
+Cada stream devuelve dos opciones: **SuperX Directo** (host directo, token permanente `time=9999999999`) y **SuperX Panel** (URL canonica del panel).
+
+## Estructura del JSON (`datos.json`)
 
 ```json
 {
@@ -53,53 +68,48 @@ Ejemplos: `/canales.m3u?m=directo`, `/series.m3u?m=panel`.
 }
 ```
 
-## Addon Stremio / Tavo TV
+## Servidor Node opcional (local o Render)
 
-Agrega la URL `https://<host>/manifest.json`. Trae 3 catalogos:
+El repo tambien incluye un servidor Node sin dependencias (`src/server.mjs`) con listas limpias por redireccion:
 
-- `SuperX - Peliculas` (`movie`)
-- `SuperX - Series` (`series`)
-- `SuperX - Canales` (`tv`)
+| Ruta | Que hace |
+| --- | --- |
+| `/manifest.json` | Manifest dinamico |
+| `/lista.m3u`, `/canales.m3u`, `/peliculas.m3u`, `/series.m3u` | Listas M3U |
+| `/c/<id>`, `/p/<id>.<ext>`, `/e/<id>.<ext>` | Redireccion 302 al enlace de reproduccion |
+| `/datos.json`, `/resumen.json`, `/datos.enc`, `/health` | JSON, conteos, binario y salud |
 
-Cada stream devuelve dos opciones: **SuperX Directo** (host directo, token permanente) y **SuperX Panel** (URL canonica).
+Modos: por defecto enlaces limpios que redirigen al host directo; `?m=directo` URLs directas; `?m=panel` URLs canonicas del panel (el panel exige User-Agent de reproductor).
 
-## Despliegue en Render (gratis)
-
-1. En Render: **New > Blueprint** (o **New > Web Service**) y elige este repositorio. El `Dockerfile` y `render.yaml` ya estan listos.
-2. Plan Free, health check `/health`.
-3. Opcional: define `PUBLIC_URL=https://tu-servicio.onrender.com` para fijar las URLs de las listas.
-4. El plan free se duerme tras ~15 min sin trafico; el primer acceso puede tardar ~30 s.
-
-Tambien corre en cualquier VPS con Node 20+ o Docker:
+Local:
 
 ```bash
-docker build -t superxlatino .
-docker run -p 7000:7000 superxlatino
+npm start                      # http://localhost:7000
+npm run build-static           # genera dist/
+npm run serve-static           # sirve dist/ en :8080
 ```
 
-Local: `npm start` y abre `http://localhost:7000/`.
-
-## Pruebas
-
-```bash
-curl -I http://localhost:7000/health
-curl -s http://localhost:7000/resumen.json
-curl -s http://localhost:7000/datos.json?pretty=1
-curl -sL -r 0-200000 -o NUL -w "%{http_code} %{content_type}" http://localhost:7000/p/545876.mkv
-curl -sL --max-time 10 -o NUL -w "%{http_code} %{content_type}" http://localhost:7000/c/28244
-curl -sL -r 0-100000 -o NUL -w "%{http_code} %{content_type}" http://localhost:7000/e/461563.mp4
-```
+Render (opcional): **New > Blueprint** con este repo (`render.yaml` y `Dockerfile` listos).
 
 ## Regenerar los datos
 
 ```bash
-npm run build-data
+npm run build-data    # lee ../superxlatino/*.m3u y reescribe data/superx.bin
+npm run build-static  # regenera el sitio estatico en dist/
 ```
 
-El script `scripts/build-data.mjs` lee las listas originales desde `../superxlatino/` (`CANALES_SIN_TOKEN.m3u`, `PELICULAS_SIN_TOKEN.m3u`, `SERIES_SIN_TOKEN.m3u`, `tokens_by_host.json`, `hosts.jsonl`) y reescribe `data/superx.bin`.
+## Pruebas
+
+```bash
+curl -s https://jhdez171108-bit.github.io/superxlatino-addon/resumen.json
+curl -s https://jhdez171108-bit.github.io/superxlatino-addon/catalog/tv/sx_canales.json
+curl -s https://jhdez171108-bit.github.io/superxlatino-addon/meta/series/sx-s-f605c701d387.json
+curl -s https://jhdez171108-bit.github.io/superxlatino-addon/stream/tv/sx-c-28244.json
+curl -sL -r 0-200000 -o NUL -w "%{http_code} %{content_type}" http://localhost:7000/p/545876.mkv
+```
 
 ## Notas
 
 - La cuenta `Wcastillo` vence el 2027-03-11 (America/Santiago). El panel y las URLs canonicas dejan de funcionar al vencer; los hosts directos con token permanente (`time=9999999999`) no llevan caducidad en la URL, aunque dependen de que el servidor siga validando la cuenta.
 - El limite del panel es `max_connections: 3`; en pruebas acepto rafagas de hasta ~9 conexiones simultaneas.
-- Al ser un repo publico, el cifrado del JSON es solo ofuscacion: quien inspeccione el codigo puede descifrarlo.
+- Al ser un repo publico, el cifrado del JSON es solo ofuscacion: quien inspeccione el codigo o los `stream/*.json` puede ver las URLs.

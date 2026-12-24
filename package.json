@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Addon Stremio/Tavo TV y generador de listas M3U (canales, peliculas y series) desde un unico JSON cifrado.",
+  "description": "Addon estatico para GitHub Pages (Stremio/Tavo TV) y generador de listas M3U (canales, peliculas y series) desde un unico JSON cifrado.",
   "scripts": {
     "start": "node src/server.mjs",
-    "build-data": "node scripts/build-data.mjs"
+    "build-data": "node scripts/build-data.mjs",
+    "build-static": "node scripts/build-static.mjs --out dist",
+    "serve-static": "node scripts/serve-static.mjs dist"
   },
   "engines": { "node": ">=20" }
 }

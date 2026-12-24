@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import {
-  data, RAW_BIN, stats, byId, shows, showById, catalog, norm,
-  panelUrl, directUrl, cleanPath,
-} from './store.mjs';
+import { data, RAW_BIN, stats, byId, norm, panelUrl, directUrl } from './store.mjs';
+import { listMetas, metaOf, streamsOf } from './addon.mjs';
 import { buildM3u } from './m3u.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -121,11 +119,7 @@ const PAGE_SIZE = 100;
 function catalogPage(type, id, extra) {
   const search = norm(extra.get('search') || '').trim();
   const skip = Math.max(0, Number(extra.get('skip') || 0) || 0);
-  let items;
-  if (type === 'movie') items = catalog.movie.map((x) => ({ id: x.id, type: 'movie', name: x.entry[1], poster: x.entry[3], description: x.entry[2] }));
-  else if (type === 'series') items = catalog.series.map((x) => ({ id: x.id, type: 'series', name: x.show.name, poster: x.show.logo, description: x.show.group }));
-  else if (type === 'tv') items = catalog.tv.map((x) => ({ id: x.id, type: 'tv', name: x.entry[1], poster: x.entry[3], description: x.entry[2] }));
-  else items = [];
+  let items = listMetas(type);
   if (search) {
     const words = search.split(/\s+/).filter(Boolean);
     items = items.filter((it) => {
@@ -133,63 +127,7 @@ function catalogPage(type, id, extra) {
       return words.every((w) => n.includes(w));
     });
   }
-  const page = items.slice(skip, skip + PAGE_SIZE).map((it) => {
-    const m = { id: it.id, type: it.type, name: it.name };
-    if (it.poster) { m.poster = it.poster; m.posterShape = it.type === 'tv' ? 'square' : 'poster'; }
-    if (it.description) m.description = it.description;
-    return m;
-  });
-  return { metas: page, cacheMaxAge: 300, staleReuseMaxAge: 3600 };
-}
-
-function videoOf(e, idx) {
-  const season = e[6] || 0;
-  const episode = e[7] || (season === 0 ? idx + 1 : 0);
-  return { id: 'sx-e-' + e[0], title: e[1], season, episode, thumbnail: e[3] || undefined };
-}
-
-function metaOf(type, id) {
-  if (type === 'movie') {
-    const raw = id.replace(/^sx-m-/, '');
-    const e = byId.pelicula.get(raw);
-    if (!e) return null;
-    return { id, type: 'movie', name: e[1], poster: e[3] || undefined, background: e[3] || undefined, description: e[2] || undefined, behaviorHints: { defaultVideoId: id } };
-  }
-  if (type === 'tv') {
-    const raw = id.replace(/^sx-c-/, '');
-    const e = byId.canal.get(raw);
-    if (!e) return null;
-    return { id, type: 'tv', name: e[1], poster: e[3] || undefined, background: e[3] || undefined, description: e[2] || undefined, behaviorHints: { defaultVideoId: id } };
-  }
-  let sh = showById.get(id);
-  if (!sh && id.startsWith('sx-e-')) {
-    const e = byId.serie.get(id.slice(5));
-    if (e) sh = shows.get(norm(e[5]));
-  }
-  if (!sh) return null;
-  const eps = [...sh.episodes].sort((a, b) => (a[6] - b[6]) || (a[7] - b[7]) || ((a[0] > b[0]) ? 1 : -1));
-  return {
-    id: sh.id,
-    type: 'series',
-    name: sh.name,
-    poster: sh.logo || undefined,
-    background: sh.logo || undefined,
-    description: sh.group || undefined,
-    videos: eps.map((e, i) => videoOf(e, i)),
-  };
-}
-
-function streamsOf(type, id) {
-  let kind, e, label;
-  if (type === 'movie') { kind = 'pelicula'; e = byId.pelicula.get(id.replace(/^sx-m-/, '')); label = 'Pelicula'; }
-  else if (type === 'tv') { kind = 'canal'; e = byId.canal.get(id.replace(/^sx-c-/, '')); label = 'Canal'; }
-  else { kind = 'serie'; e = byId.serie.get(id.replace(/^sx-e-/, '')); label = 'Episodio'; }
-  if (!e) return [];
-  const direct = directUrl(kind, e);
-  const panel = panelUrl(kind, e);
-  const list = [{ name: 'SuperX Directo', title: `${e[1]}\n${label} - enlace directo (sin caducidad)`, url: direct }];
-  if (panel !== direct) list.push({ name: 'SuperX Panel', title: `${e[1]}\n${label} - enlace del panel`, url: panel });
-  return list.map((s) => ({ ...s, behaviorHints: { notWebReady: true } }));
+  return { metas: items.slice(skip, skip + PAGE_SIZE), cacheMaxAge: 300, staleReuseMaxAge: 3600 };
 }
 
 const indexHtml = (base) => `<!doctype html>
