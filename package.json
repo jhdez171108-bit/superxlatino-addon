@@ -1,0 +1,12 @@
+﻿{
+  "name": "superxlatino-addon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Addon Stremio/Tavo TV y generador de listas M3U (canales, peliculas y series) desde un unico JSON cifrado.",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "build-data": "node scripts/build-data.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
