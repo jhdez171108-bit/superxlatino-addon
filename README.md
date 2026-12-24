@@ -14,7 +14,7 @@ Un solo JSON cifrado (`data/superx.bin`) con **canales, peliculas y series** de 
 El workflow `.github/workflows/pages.yml` ejecuta `scripts/build-static.mjs` y publica en Pages:
 
 - `manifest.json`
-- `catalog/{movie,series,tv}/*.json` y paginas `skip=100.json`, `skip=200.json`, ...
+- `catalog/{movie,series,tv}/*.json` (generales y por categoria) y paginas `skip=100.json`, `skip=200.json`, ...
 - `meta/{movie,series,tv}/*.json`
 - `stream/{movie,series,tv}/*.json`
 - `canales.m3u`, `peliculas.m3u`, `series.m3u`, `lista.m3u` (URLs directas con token permanente)
@@ -39,11 +39,11 @@ Pega la URL del manifest:
 https://jhdez171108-bit.github.io/superxlatino-addon/manifest.json
 ```
 
-El addon trae 3 catalogos paginados:
+El addon trae 3 catalogos generales paginados (100 por pagina) mas 163 catalogos por categoria (como los generos de Nexora):
 
-- `SuperX - Peliculas` (`movie`, 100 por pagina)
-- `SuperX - Series` (`series`, 100 por pagina; cada serie lista sus episodios)
-- `SuperX - Canales` (`tv`, 100 por pagina)
+- `SuperX · Películas` (`movie`) + 59 categorias: Acción, Aventura, Cine retro, Estrenos 2026, Netflix, HBO Max, Sagas, etc.
+- `SuperX · Series` (`series`) + 29 categorias: Netflix, Anime, Chilenas, Telenovelas, HBO, Doramas, etc.
+- `SuperX · Canales` (`tv`) + 75 categorias: 24/7 VIP, Chile, México, Perú, Deportes, Radios, España, etc.
 
 Cada stream devuelve dos opciones: **SuperX Directo** (host directo, token permanente `time=9999999999`) y **SuperX Panel** (URL canonica del panel).
 
